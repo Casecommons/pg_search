@@ -12,10 +12,10 @@ module PgSearch
       @feature_options = config.feature_options
     end
 
-    def apply(scope)
+    def apply(scope, &block)
       scope = include_table_aliasing_for_rank(scope)
       rank_table_alias = scope.pg_search_rank_table_alias(include_counter: true)
-      rank_subquery = subquery.arel.as(rank_table_alias)
+      rank_subquery = subquery(&block).arel.as(rank_table_alias)
 
       scope
         .joins(rank_join(rank_subquery))
@@ -78,7 +78,7 @@ module PgSearch
     private
 
     def subquery
-      model
+      relation = model
         .unscoped
         .select(*rank_key_selects)
         .select(rank.as("rank"))
@@ -86,6 +86,8 @@ module PgSearch
         .where(conditions)
         .limit(nil)
         .offset(nil)
+
+      block_given? ? yield(relation) : relation
     end
 
     def conditions
