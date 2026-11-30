@@ -89,18 +89,25 @@ module PgSearch
         end
       end
 
-      DISALLOWED_TSQUERY_CHARACTERS = /['?\\:]/ # standard:disable Lint/UselessConstantScoping
       def tsquery_for_term(unsanitized_term)
         if options[:negation] && unsanitized_term.start_with?("!")
           unsanitized_term[0] = ""
           negated = true
         end
 
-        sanitized_term = unsanitized_term.gsub(DISALLOWED_TSQUERY_CHARACTERS, " ")
-        term_node = normalize(Arel::Nodes.build_quoted(sanitized_term))
-        tsquery_expr = tsquery_expression(term_node, negated: negated, prefix: options[:prefix])
+        tsquery_expr = tsquery_expression(sanitized_term(unsanitized_term), negated: negated, prefix: options[:prefix])
 
         Arel::Nodes::NamedFunction.new("to_tsquery", [dictionary, tsquery_expr])
+      end
+
+      # unaccent can introduce tsquery punctuation, so replace it after normalization.
+      def sanitized_term(term)
+        punctuation = "'?:\\"
+        Arel::Nodes::NamedFunction.new("translate", [
+          normalize(Arel::Nodes.build_quoted(term)),
+          Arel::Nodes.build_quoted(punctuation),
+          Arel::Nodes.build_quoted(" " * punctuation.length)
+        ])
       end
 
       # After this, the SQL expression evaluates to a string containing the term surrounded by single-quotes.

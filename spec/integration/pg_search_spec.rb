@@ -1244,6 +1244,20 @@ describe "an Active Record model which includes PgSearch" do
         expect(results).to eq([included])
       end
 
+      context "with an apostrophe in the title" do
+        let!(:book) { ModelWithPgSearch.create!(title: "Mary O'Brien") }
+
+        ["O'Brien", "O’Brien", "Brien"].each do |query|
+          it "finds the title when searching for #{query}" do
+            expect(ModelWithPgSearch.search_title_without_accents(query)).to contain_exactly(book)
+          end
+        end
+
+        it "does not join words across the apostrophe" do
+          expect(ModelWithPgSearch.search_title_without_accents("OBrien")).to be_empty
+        end
+      end
+
       context "when the query includes accents" do
         let(:term) { "L#{%w[‘ ’ ʻ ʼ ʹ ʽ ˈ ＇ ŉ].sample}Content" }
         let(:included) { ModelWithPgSearch.create!(title: "Weird #{term}") }
