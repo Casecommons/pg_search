@@ -6,6 +6,10 @@ require "active_support/deprecation"
 module PgSearch
   module Features
     class TSearch < Feature
+      DISALLOWED_TSQUERY_CHARACTERS = "'?:\\"
+      TSQUERY_REPLACEMENT_SPACES = (" " * DISALLOWED_TSQUERY_CHARACTERS.length).freeze
+      private_constant :DISALLOWED_TSQUERY_CHARACTERS, :TSQUERY_REPLACEMENT_SPACES
+
       def self.valid_options
         super + %i[dictionary prefix negation any_word normalization tsvector_column highlight]
       end
@@ -102,11 +106,10 @@ module PgSearch
 
       # unaccent can introduce tsquery punctuation, so replace it after normalization.
       def sanitized_term(term)
-        punctuation = "'?:\\"
         Arel::Nodes::NamedFunction.new("translate", [
           normalize(Arel::Nodes.build_quoted(term)),
-          Arel::Nodes.build_quoted(punctuation),
-          Arel::Nodes.build_quoted(" " * punctuation.length)
+          Arel::Nodes.build_quoted(DISALLOWED_TSQUERY_CHARACTERS),
+          Arel::Nodes.build_quoted(TSQUERY_REPLACEMENT_SPACES)
         ])
       end
 
