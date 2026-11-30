@@ -13,10 +13,32 @@ Don't be discouraged if the maintainers ask you to change your code. We are alwa
 Refer to the gem as `pg_search` in documentation and naming. Use `PgSearch`
 only when referring to the Ruby module.
 
-Our automated tests start by updating all gems to their latest version. This is by design, because we want to be proactive about compatibility with other libraries. You can do the same by running `bundle update` at any time. To test against a specific version of Active Record, you can set the `ACTIVE_RECORD_VERSION` environment variable.
+Our [CI matrix](./.github/workflows/ci.yml) tests every supported Ruby release line against every supported Active Record release line. These combinations must pass. Use a Ruby minor version (such as `4.0`) and an Active Record requirement (such as `~> 8.1.0`) so patch releases are covered without editing the matrix.
 
-    $ ACTIVE_RECORD_VERSION="~> 8.0.0" bundle update
+The `include` jobs test upcoming changes on one side at a time:
 
-Run the tests by running `bundle exec rake`, or `bin/rake` if you use Bundler binstubs. 
+- **Ruby preview or release candidate:** Pin the exact prerelease against the latest stable Active Record. Update that job as new prereleases arrive. When the final release ships, remove the prerelease job and add the Ruby minor version to the required matrix.
+- **Ruby development:** Keep a separate `ruby-head` job against the latest stable Active Record, even when a preview is available.
+- **Active Record development:** On the latest stable Ruby, test Rails `main` and the `*-stable` branch for each supported Active Record line. When a new line ships, add its release to the required matrix, add its stable branch here, and move the Ruby development and preview jobs to the new release.
+
+These extra jobs are allowed to fail so an upstream change does not block unrelated work. Check their individual test results even when the overall build is green. When dropping support for a release line, remove its jobs and update the minimum versions in the [gemspec](./pg_search.gemspec) and [README](./README.md#requirements).
+
+To run a matrix job locally, start with the Ruby version from that job. To test a released Active Record line, such as 8.0:
+
+```sh
+unset ACTIVE_RECORD_BRANCH
+export ACTIVE_RECORD_VERSION="~> 8.0.0"
+bundle install
+bundle exec rake
+```
+
+To test a Rails branch, such as `main`:
+
+```sh
+unset ACTIVE_RECORD_VERSION
+export ACTIVE_RECORD_BRANCH=main
+bundle install
+bundle exec rake
+```
 
 Last, but not least, have fun! pg_search is a labor of love.
