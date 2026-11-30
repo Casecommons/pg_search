@@ -3,7 +3,7 @@
 require "spec_helper"
 
 describe PgSearch::Features::DMetaphone do
-  let(:sanitized_term_sql) { "translate(pg_search_dmetaphone('query'), '''?:\\', '    ')" }
+  let(:sanitized_term_sql) { "pg_search_dmetaphone(translate('query', '''?:\\', '    '))" }
 
   describe "#rank" do
     with_model :Model do

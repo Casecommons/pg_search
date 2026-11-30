@@ -194,10 +194,12 @@ module PgSearch
         end
       end
 
+      def normalized_column(search_column) = normalize(search_column.to_arel)
+
       def column_to_tsvector(search_column)
         tsvector = Arel::Nodes::NamedFunction.new(
           "to_tsvector",
-          [dictionary, normalize(search_column.to_arel)]
+          [dictionary, normalized_column(search_column)]
         )
 
         if search_column.weight.nil?

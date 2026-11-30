@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 require "active_support/core_ext/module/delegation"
+require "pg_search/features/tsearch"
 
 module PgSearch
   module Features
     class DMetaphone
       def initialize(query, options, columns, model, normalizer)
-        dmetaphone_normalizer = Normalizer.new(normalizer)
         options = (options || {}).merge(dictionary: "simple")
-        @tsearch = TSearch.new(query, options, columns, model, dmetaphone_normalizer)
+        @tsearch = PhoneticSearch.new(query, options, columns, model, normalizer)
       end
 
       delegate :conditions, to: :tsearch
@@ -19,23 +19,16 @@ module PgSearch
 
       attr_reader :tsearch
 
-      # Decorates a normalizer with dmetaphone processing.
-      class Normalizer
-        def initialize(normalizer_to_wrap)
-          @normalizer_to_wrap = normalizer_to_wrap
-        end
-
-        def add_normalization(expression)
-          Arel::Nodes::NamedFunction.new(
-            "pg_search_dmetaphone",
-            [normalizer_to_wrap.add_normalization(expression)]
-          )
-        end
-
+      class PhoneticSearch < TSearch
         private
 
-        attr_reader :normalizer_to_wrap
+        def sanitized_term(term) = dmetaphone(super)
+
+        def normalized_column(search_column) = dmetaphone(super)
+
+        def dmetaphone(expression) = Arel::Nodes::NamedFunction.new("pg_search_dmetaphone", [expression])
       end
+      private_constant :PhoneticSearch
     end
   end
 end
