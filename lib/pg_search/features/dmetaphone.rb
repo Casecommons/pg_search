@@ -22,11 +22,21 @@ module PgSearch
       class PhoneticSearch < TSearch
         private
 
-        def sanitized_term(term) = dmetaphone(super)
+        # Keep the existing phonetic word boundaries until the breaking change in #607.
+        def sanitized_term(term) = normalize(Arel::Nodes.build_quoted(term.gsub(LEGACY_TSQUERY_REGEXP, " ")))
 
-        def normalized_column(search_column) = dmetaphone(replace_tsquery_punctuation(super))
+        def normalize(expression)
+          folded = super
+          folded = strip_folded_punctuation(folded) if normalizer.ignores_accents?
+          Arel::Nodes::NamedFunction.new("pg_search_dmetaphone", [folded])
+        end
 
-        def dmetaphone(expression) = Arel::Nodes::NamedFunction.new("pg_search_dmetaphone", [expression])
+        def strip_folded_punctuation(expression)
+          # Preserve the expression used by existing phonetic indexes as well as its results.
+          Arel::Nodes::NamedFunction.new("regexp_replace", [
+            expression, Arel::Nodes.build_quoted("['?\\:]"), Arel::Nodes.build_quoted(""), Arel::Nodes.build_quoted("g")
+          ])
+        end
       end
       private_constant :PhoneticSearch
     end

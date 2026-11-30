@@ -25,10 +25,12 @@ module PgSearch
     # TypeError:: If +expression+ is not an Arel node, attribute, or String.
     def add_normalization(expression)
       node = to_node(expression)
-      return node unless config.ignore.include?(:accents)
+      return node unless ignores_accents?
 
       Arel::Nodes::NamedFunction.new(PgSearch.unaccent_function, [node])
     end
+
+    def ignores_accents? = config.ignore.include?(:accents)
 
     private
 

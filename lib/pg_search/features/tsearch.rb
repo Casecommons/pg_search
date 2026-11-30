@@ -113,11 +113,9 @@ module PgSearch
       end
 
       # unaccent can introduce tsquery punctuation, so replace it after normalization.
-      def sanitized_term(term) = replace_tsquery_punctuation(normalize(Arel::Nodes.build_quoted(term)))
-
-      def replace_tsquery_punctuation(expression)
+      def sanitized_term(term)
         Arel::Nodes::NamedFunction.new("translate", [
-          expression,
+          normalize(Arel::Nodes.build_quoted(term)),
           Arel::Nodes.build_quoted(TSQUERY_PUNCTUATION),
           Arel::Nodes.build_quoted(TSQUERY_REPLACEMENT_SPACES)
         ])
@@ -196,12 +194,10 @@ module PgSearch
         end
       end
 
-      def normalized_column(search_column) = normalize(search_column.to_arel)
-
       def column_to_tsvector(search_column)
         tsvector = Arel::Nodes::NamedFunction.new(
           "to_tsvector",
-          [dictionary, normalized_column(search_column)]
+          [dictionary, normalize(search_column.to_arel)]
         )
 
         if search_column.weight.nil?
