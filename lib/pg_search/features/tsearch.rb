@@ -6,12 +6,17 @@ require "active_support/deprecation"
 module PgSearch
   module Features
     class TSearch < Feature
+      include ActiveSupport::Deprecation::DeprecatedConstantAccessor
+
       TSQUERY_PUNCTUATION = "'?:\\"
       TSQUERY_REPLACEMENT_SPACES = (" " * TSQUERY_PUNCTUATION.length).freeze
-      private_constant :TSQUERY_PUNCTUATION, :TSQUERY_REPLACEMENT_SPACES
+      LEGACY_TSQUERY_REGEXP = Regexp.union(TSQUERY_PUNCTUATION.chars)
+      private_constant :TSQUERY_PUNCTUATION, :TSQUERY_REPLACEMENT_SPACES, :LEGACY_TSQUERY_REGEXP
 
-      DISALLOWED_TSQUERY_CHARACTERS = Regexp.union(TSQUERY_PUNCTUATION.chars)
-      deprecate_constant :DISALLOWED_TSQUERY_CHARACTERS
+      deprecate_constant :DISALLOWED_TSQUERY_CHARACTERS, "PgSearch::Features::TSearch::LEGACY_TSQUERY_REGEXP",
+        deprecator: ActiveSupport::Deprecation.new("3.0", "pg_search"),
+        message: "PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS will be removed in pg_search 3.0. " \
+                 "Define your own regexp if you need to sanitize terms outside pg_search."
 
       def self.valid_options
         super + %i[dictionary prefix negation any_word normalization tsvector_column highlight]

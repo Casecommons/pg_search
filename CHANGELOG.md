@@ -3,7 +3,7 @@
 ## Unreleased
 
 * Preserve apostrophe word boundaries when searching with `ignoring: :accents`
-* Deprecate `PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS`. It remains available as a regexp, but no longer controls query sanitization.
+* Deprecate `PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS`. It no longer controls query sanitization and will be removed in pg_search 3.0. Define your own regexp if needed.
 * Fix invalid SQL when every search feature is sort-only (sean0407)
 * Support composite primary keys in search scopes (yaojie)
 

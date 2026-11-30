@@ -7,14 +7,10 @@ describe PgSearch::Features::TSearch do
   let(:sanitized_term_sql) { "translate('query', '''?:\\', '    ')" }
 
   it "keeps the deprecated punctuation regexp available to callers" do
-    previous = Warning[:deprecated]
-    Warning[:deprecated] = true
     expect {
       regexp = PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS
       expect("a'b?c:d\\e-f".gsub(regexp, " ")).to eq("a b c d e-f")
-    }.to output(/constant PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS is deprecated/).to_stderr
-  ensure
-    Warning[:deprecated] = previous
+    }.to output(/DISALLOWED_TSQUERY_CHARACTERS will be removed in pg_search 3\.0\. Define your own regexp/).to_stderr
   end
 
   describe "#rank" do
