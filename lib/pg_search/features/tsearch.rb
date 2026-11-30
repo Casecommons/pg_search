@@ -6,9 +6,12 @@ require "active_support/deprecation"
 module PgSearch
   module Features
     class TSearch < Feature
-      DISALLOWED_TSQUERY_CHARACTERS = "'?:\\"
-      TSQUERY_REPLACEMENT_SPACES = (" " * DISALLOWED_TSQUERY_CHARACTERS.length).freeze
-      private_constant :DISALLOWED_TSQUERY_CHARACTERS, :TSQUERY_REPLACEMENT_SPACES
+      TSQUERY_PUNCTUATION = "'?:\\"
+      TSQUERY_REPLACEMENT_SPACES = (" " * TSQUERY_PUNCTUATION.length).freeze
+      private_constant :TSQUERY_PUNCTUATION, :TSQUERY_REPLACEMENT_SPACES
+
+      DISALLOWED_TSQUERY_CHARACTERS = Regexp.union(TSQUERY_PUNCTUATION.chars)
+      deprecate_constant :DISALLOWED_TSQUERY_CHARACTERS
 
       def self.valid_options
         super + %i[dictionary prefix negation any_word normalization tsvector_column highlight]
@@ -108,7 +111,7 @@ module PgSearch
       def sanitized_term(term)
         Arel::Nodes::NamedFunction.new("translate", [
           normalize(Arel::Nodes.build_quoted(term)),
-          Arel::Nodes.build_quoted(DISALLOWED_TSQUERY_CHARACTERS),
+          Arel::Nodes.build_quoted(TSQUERY_PUNCTUATION),
           Arel::Nodes.build_quoted(TSQUERY_REPLACEMENT_SPACES)
         ])
       end

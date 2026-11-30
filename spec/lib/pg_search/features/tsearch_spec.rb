@@ -6,6 +6,17 @@ require "active_support/core_ext/kernel/reporting"
 describe PgSearch::Features::TSearch do
   let(:sanitized_term_sql) { "translate('query', '''?:\\', '    ')" }
 
+  it "keeps the deprecated punctuation regexp available to callers" do
+    previous = Warning[:deprecated]
+    Warning[:deprecated] = true
+    expect {
+      regexp = PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS
+      expect("a'b?c:d\\e-f".gsub(regexp, " ")).to eq("a b c d e-f")
+    }.to output(/constant PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS is deprecated/).to_stderr
+  ensure
+    Warning[:deprecated] = previous
+  end
+
   describe "#rank" do
     with_model :Model do
       table do |t|
