@@ -900,6 +900,24 @@ describe "an Active Record model which includes PgSearch" do
         expect(results).to eq([included])
       end
 
+      it "preserves the existing matches for spaced and punctuated titles" do
+        spaced = ModelWithPgSearch.create!(title: "John Smith")
+        punctuated = ModelWithPgSearch.create!(title: "John:Smith")
+
+        expect(ModelWithPgSearch.with_dmetaphones("John:Smith")).to contain_exactly(spaced)
+        expect(ModelWithPgSearch.with_dmetaphones("JohnSmith")).to contain_exactly(punctuated)
+      end
+
+      it "preserves the distinction between punctuation present before and after accent folding" do
+        ModelWithPgSearch.pg_search_scope :phonetic_title_without_accents,
+          against: :title, using: :dmetaphone, ignoring: :accents
+        spaced = ModelWithPgSearch.create!(title: "John Smith")
+        punctuated = ModelWithPgSearch.create!(title: "John’Smith")
+
+        expect(ModelWithPgSearch.phonetic_title_without_accents("John'Smith")).to contain_exactly(spaced)
+        expect(ModelWithPgSearch.phonetic_title_without_accents("John’Smith")).to contain_exactly(punctuated)
+      end
+
       it "returns rows where multiple searchable columns and the query share enough dmetaphones" do
         included = ModelWithPgSearch.create!(title: "Geoff", content: "George")
         ModelWithPgSearch.create!(title: "Bob", content: "Jones")
@@ -1242,6 +1260,20 @@ describe "an Active Record model which includes PgSearch" do
 
         results = ModelWithPgSearch.search_title_without_accents("abcd\303\251f")
         expect(results).to eq([included])
+      end
+
+      context "with an apostrophe in the title" do
+        let!(:book) { ModelWithPgSearch.create!(title: "Mary O'Brien") }
+
+        ["O'Brien", "O’Brien", "Brien"].each do |query|
+          it "finds the title when searching for #{query}" do
+            expect(ModelWithPgSearch.search_title_without_accents(query)).to contain_exactly(book)
+          end
+        end
+
+        it "does not join words across the apostrophe" do
+          expect(ModelWithPgSearch.search_title_without_accents("OBrien")).to be_empty
+        end
       end
 
       context "when the query includes accents" do

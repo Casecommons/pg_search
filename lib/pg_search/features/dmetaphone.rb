@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 require "active_support/core_ext/module/delegation"
+require "pg_search/features/tsearch"
 
 module PgSearch
   module Features
     class DMetaphone
       def initialize(query, options, columns, model, normalizer)
-        dmetaphone_normalizer = Normalizer.new(normalizer)
         options = (options || {}).merge(dictionary: "simple")
-        @tsearch = TSearch.new(query, options, columns, model, dmetaphone_normalizer)
+        @tsearch = PhoneticSearch.new(query, options, columns, model, normalizer)
       end
 
       delegate :conditions, to: :tsearch
@@ -19,23 +19,26 @@ module PgSearch
 
       attr_reader :tsearch
 
-      # Decorates a normalizer with dmetaphone processing.
-      class Normalizer
-        def initialize(normalizer_to_wrap)
-          @normalizer_to_wrap = normalizer_to_wrap
-        end
-
-        def add_normalization(expression)
-          Arel::Nodes::NamedFunction.new(
-            "pg_search_dmetaphone",
-            [normalizer_to_wrap.add_normalization(expression)]
-          )
-        end
-
+      class PhoneticSearch < TSearch
         private
 
-        attr_reader :normalizer_to_wrap
+        # Keep the existing phonetic word boundaries until the breaking change in #607.
+        def sanitized_term(term) = normalize(Arel::Nodes.build_quoted(term.gsub(LEGACY_TSQUERY_REGEXP, " ")))
+
+        def normalize(expression)
+          folded = super
+          folded = strip_folded_punctuation(folded) if normalizer.ignores_accents?
+          Arel::Nodes::NamedFunction.new("pg_search_dmetaphone", [folded])
+        end
+
+        def strip_folded_punctuation(expression)
+          # Preserve the expression used by existing phonetic indexes as well as its results.
+          Arel::Nodes::NamedFunction.new("regexp_replace", [
+            expression, Arel::Nodes.build_quoted("['?\\:]"), Arel::Nodes.build_quoted(""), Arel::Nodes.build_quoted("g")
+          ])
+        end
       end
+      private_constant :PhoneticSearch
     end
   end
 end

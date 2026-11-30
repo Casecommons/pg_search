@@ -6,6 +6,18 @@ require "active_support/deprecation"
 module PgSearch
   module Features
     class TSearch < Feature
+      include ActiveSupport::Deprecation::DeprecatedConstantAccessor
+
+      TSQUERY_PUNCTUATION = "'?:\\"
+      TSQUERY_REPLACEMENT_SPACES = (" " * TSQUERY_PUNCTUATION.length).freeze
+      LEGACY_TSQUERY_REGEXP = Regexp.union(TSQUERY_PUNCTUATION.chars)
+      private_constant :TSQUERY_PUNCTUATION, :TSQUERY_REPLACEMENT_SPACES, :LEGACY_TSQUERY_REGEXP
+
+      deprecate_constant :DISALLOWED_TSQUERY_CHARACTERS, "PgSearch::Features::TSearch::LEGACY_TSQUERY_REGEXP",
+        deprecator: ActiveSupport::Deprecation.new("3.0", "pg_search"),
+        message: "PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS will be removed in pg_search 3.0. " \
+                 "Define your own regexp if you need to sanitize terms outside pg_search."
+
       def self.valid_options
         super + %i[dictionary prefix negation any_word normalization tsvector_column highlight]
       end
@@ -89,18 +101,24 @@ module PgSearch
         end
       end
 
-      DISALLOWED_TSQUERY_CHARACTERS = /['?\\:]/ # standard:disable Lint/UselessConstantScoping
       def tsquery_for_term(unsanitized_term)
         if options[:negation] && unsanitized_term.start_with?("!")
           unsanitized_term[0] = ""
           negated = true
         end
 
-        sanitized_term = unsanitized_term.gsub(DISALLOWED_TSQUERY_CHARACTERS, " ")
-        term_node = normalize(Arel::Nodes.build_quoted(sanitized_term))
-        tsquery_expr = tsquery_expression(term_node, negated: negated, prefix: options[:prefix])
+        tsquery_expr = tsquery_expression(sanitized_term(unsanitized_term), negated: negated, prefix: options[:prefix])
 
         Arel::Nodes::NamedFunction.new("to_tsquery", [dictionary, tsquery_expr])
+      end
+
+      # unaccent can introduce tsquery punctuation, so replace it after normalization.
+      def sanitized_term(term)
+        Arel::Nodes::NamedFunction.new("translate", [
+          normalize(Arel::Nodes.build_quoted(term)),
+          Arel::Nodes.build_quoted(TSQUERY_PUNCTUATION),
+          Arel::Nodes.build_quoted(TSQUERY_REPLACEMENT_SPACES)
+        ])
       end
 
       # After this, the SQL expression evaluates to a string containing the term surrounded by single-quotes.

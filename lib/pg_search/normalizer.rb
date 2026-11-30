@@ -10,8 +10,6 @@ module PgSearch
       @config = config
     end
 
-    DISALLOWED_CHARACTERS = "['?\\:]"
-
     # Applies configured accent normalization, preserving the input expression
     # without an unaccent wrapper when accents are not ignored.
     #
@@ -27,18 +25,12 @@ module PgSearch
     # TypeError:: If +expression+ is not an Arel node, attribute, or String.
     def add_normalization(expression)
       node = to_node(expression)
-      return node unless config.ignore.include?(:accents)
+      return node unless ignores_accents?
 
-      Arel::Nodes::NamedFunction.new(
-        "regexp_replace",
-        [
-          Arel::Nodes::NamedFunction.new(PgSearch.unaccent_function, [node]),
-          Arel::Nodes.build_quoted(DISALLOWED_CHARACTERS),
-          Arel::Nodes.build_quoted(""),
-          Arel::Nodes.build_quoted("g")
-        ]
-      )
+      Arel::Nodes::NamedFunction.new(PgSearch.unaccent_function, [node])
     end
+
+    def ignores_accents? = config.ignore.include?(:accents)
 
     private
 

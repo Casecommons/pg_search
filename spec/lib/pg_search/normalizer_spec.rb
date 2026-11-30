@@ -14,7 +14,7 @@ describe PgSearch::Normalizer do
           normalizer = described_class.new(config)
           result = normalizer.add_normalization(node)
           expect(result).to be_an(Arel::Nodes::Node)
-          expect(result.to_sql).to eq("regexp_replace(unaccent(foo('bar')), '[''?\\:]', '', 'g')")
+          expect(result.to_sql).to eq("unaccent(foo('bar'))")
         end
 
         context "when a custom unaccent function is specified" do
@@ -27,7 +27,7 @@ describe PgSearch::Normalizer do
             normalizer = described_class.new(config)
             result = normalizer.add_normalization(node)
             expect(result).to be_an(Arel::Nodes::Node)
-            expect(result.to_sql).to eq("regexp_replace(my_unaccent(foo('bar')), '[''?\\:]', '', 'g')")
+            expect(result.to_sql).to eq("my_unaccent(foo('bar'))")
           end
         end
       end
@@ -39,7 +39,7 @@ describe PgSearch::Normalizer do
           normalizer = described_class.new(config)
           result = normalizer.add_normalization("foo")
           expect(result).to be_an(Arel::Nodes::Node)
-          expect(result.to_sql).to eq("regexp_replace(unaccent(foo), '[''?\\:]', '', 'g')")
+          expect(result.to_sql).to eq("unaccent(foo)")
         end
 
         context "when a custom unaccent function is specified" do
@@ -51,7 +51,7 @@ describe PgSearch::Normalizer do
             normalizer = described_class.new(config)
             result = normalizer.add_normalization("foo")
             expect(result).to be_an(Arel::Nodes::Node)
-            expect(result.to_sql).to eq("regexp_replace(my_unaccent(foo), '[''?\\:]', '', 'g')")
+            expect(result.to_sql).to eq("my_unaccent(foo)")
           end
         end
       end
@@ -82,13 +82,13 @@ describe PgSearch::Normalizer do
       table { |t| t.string :title }
     end
 
-    it "strips accents and disallowed punctuation but preserves backslashes" do
+    it "strips accents but preserves punctuation" do
       Book.create!(title: "café's? déjà: vu\\path")
       config = instance_double(PgSearch::Configuration, ignore: [:accents])
       normalizer = described_class.new(config)
       expression = normalizer.add_normalization(Book.arel_table[:title])
 
-      expect(Book.pick(expression)).to eq("cafes deja vu\\path")
+      expect(Book.pick(expression)).to eq("cafe's? deja: vu\\path")
     end
 
     it "preserves attributes when accents are not ignored" do
