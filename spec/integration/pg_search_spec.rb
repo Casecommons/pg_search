@@ -906,12 +906,13 @@ describe "an Active Record model which includes PgSearch" do
         expect(ModelWithPgSearch.with_dmetaphones("John:Smith")).to contain_exactly(record)
       end
 
-      it "also splits punctuation introduced by accent folding before phonetic encoding" do
+      it "splits punctuation introduced by accent folding in both the title and the query" do
         ModelWithPgSearch.pg_search_scope :phonetic_title_without_accents,
           against: :title, using: :dmetaphone, ignoring: :accents
-        record = ModelWithPgSearch.create!(title: "John Smith")
+        spaced = ModelWithPgSearch.create!(title: "John Smith")
+        punctuated = ModelWithPgSearch.create!(title: "John’Smith")
 
-        expect(ModelWithPgSearch.phonetic_title_without_accents("John’Smith")).to contain_exactly(record)
+        expect(ModelWithPgSearch.phonetic_title_without_accents("John’Smith")).to contain_exactly(spaced, punctuated)
       end
 
       it "returns rows where multiple searchable columns and the query share enough dmetaphones" do

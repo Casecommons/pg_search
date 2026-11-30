@@ -25,7 +25,7 @@ describe PgSearch::Features::DMetaphone do
 
       feature = described_class.new(query, options, columns, Model, normalizer)
       expect(feature.rank.to_sql).to eq(
-        %{(ts_rank((to_tsvector('simple', pg_search_dmetaphone(coalesce(cast(#{Model.quoted_table_name}."name" AS text), ''))) || to_tsvector('simple', pg_search_dmetaphone(coalesce(cast(#{Model.quoted_table_name}."content" AS text), '')))), (to_tsquery('simple', ''' ' || #{sanitized_term_sql} || ' ''')), 0))}
+        %{(ts_rank((to_tsvector('simple', pg_search_dmetaphone(translate(coalesce(cast(#{Model.quoted_table_name}."name" AS text), ''), '''?:\\', '    '))) || to_tsvector('simple', pg_search_dmetaphone(translate(coalesce(cast(#{Model.quoted_table_name}."content" AS text), ''), '''?:\\', '    ')))), (to_tsquery('simple', ''' ' || #{sanitized_term_sql} || ' ''')), 0))}
       )
     end
   end
@@ -50,7 +50,7 @@ describe PgSearch::Features::DMetaphone do
 
       feature = described_class.new(query, options, columns, Model, normalizer)
       expect(feature.conditions.to_sql).to eq(
-        %{((to_tsvector('simple', pg_search_dmetaphone(coalesce(cast(#{Model.quoted_table_name}."name" AS text), ''))) || to_tsvector('simple', pg_search_dmetaphone(coalesce(cast(#{Model.quoted_table_name}."content" AS text), '')))) @@ (to_tsquery('simple', ''' ' || #{sanitized_term_sql} || ' ''')))}
+        %{((to_tsvector('simple', pg_search_dmetaphone(translate(coalesce(cast(#{Model.quoted_table_name}."name" AS text), ''), '''?:\\', '    '))) || to_tsvector('simple', pg_search_dmetaphone(translate(coalesce(cast(#{Model.quoted_table_name}."content" AS text), ''), '''?:\\', '    ')))) @@ (to_tsquery('simple', ''' ' || #{sanitized_term_sql} || ' ''')))}
       )
     end
   end

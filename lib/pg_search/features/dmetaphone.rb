@@ -24,7 +24,7 @@ module PgSearch
 
         def sanitized_term(term) = dmetaphone(super)
 
-        def normalized_column(search_column) = dmetaphone(super)
+        def normalized_column(search_column) = dmetaphone(replace_tsquery_punctuation(super))
 
         def dmetaphone(expression) = Arel::Nodes::NamedFunction.new("pg_search_dmetaphone", [expression])
       end
