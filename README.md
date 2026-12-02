@@ -91,6 +91,7 @@ end
   - [`:order_within_rank` (Breaking ties)](#order_within_rank-breaking-ties)
   - [`PgSearch#pg_search_rank` (Reading a record's rank as a Float)](#pgsearchpg_search_rank-reading-a-records-rank-as-a-float)
   - [Search rank and chained scopes](#search-rank-and-chained-scopes)
+  - [Filtering the rank subquery](#filtering-the-rank-subquery)
 
 ### Multi-search vs. search scopes
 
@@ -1203,6 +1204,28 @@ queried table.
 shirt_brands = ShirtBrand.search_by_name("Penguin")
   .joins(:shirt_sizes)
   .group("shirt_brands.id, #{PgSearch::Configuration.alias('shirt_brands')}.rank")
+```
+
+#### Filtering the rank subquery
+
+Each search scope ranks rows in a subquery that searches the whole table, and
+then joins the results back to your scope. Conditions chained onto the scope,
+such as `where(tenant_id: tenant.id)`, only filter the outer query, so the
+subquery still searches every row. On a large table shared by many tenants this
+can be slow.
+
+Pass a block to the search scope to filter the subquery itself. The block
+receives the subquery relation and must return a relation:
+
+```ruby
+class Document < ActiveRecord::Base
+  include PgSearch::Model
+  pg_search_scope :search_content, against: :content
+end
+
+Document.search_content("foo") do |subquery|
+  subquery.where(tenant_id: tenant.id)
+end
 ```
 
 ## ATTRIBUTIONS
