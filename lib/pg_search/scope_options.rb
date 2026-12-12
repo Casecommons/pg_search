@@ -15,7 +15,7 @@ module PgSearch
     def apply(scope)
       scope = include_table_aliasing_for_rank(scope)
       if direct_query?
-        apply_rank_ordering(direct_scope(scope), rank)
+        apply_rank_ordering(direct_scope(scope), direct_rank)
       else
         rank_subquery = subquery.arel.as(scope.pg_search_rank_table_alias(include_counter: true))
         apply_rank_ordering(scope.joins(rank_join(rank_subquery)), rank_subquery[:rank])
@@ -97,6 +97,14 @@ module PgSearch
       condition ? scope.where(condition) : scope
     end
 
+    # Wrap custom SQL in CASE so PostgreSQL evaluates literals like "0" or "1"
+    # as scalar values rather than SELECT-list positions in ORDER BY.
+    def direct_rank
+      return rank unless config.ranking_sql
+
+      Arel::Nodes::Case.new.when(Arel::Nodes::True.new).then(rank)
+    end
+
     def apply_rank_ordering(scope, rank_expression)
       scope = scope.order(rank_expression.desc).order(order_within_rank)
       scope = scope.extend(WithPgSearchRank[rank_expression]) unless scope.is_a?(WithPgSearchRank)
@@ -164,11 +172,9 @@ module PgSearch
     def rank
       return feature_for(:tsearch).rank unless config.ranking_sql
 
-      Arel::Nodes::Grouping.new(
-        Arel.sql(config.ranking_sql.gsub(/:(\w*)/) do
-          feature_for(Regexp.last_match(1)).rank.to_sql
-        end)
-      )
+      Arel.sql(config.ranking_sql.gsub(/:(\w*)/) do
+        feature_for(Regexp.last_match(1)).rank.to_sql
+      end)
     end
 
     def rank_join(rank_subquery)

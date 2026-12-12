@@ -67,6 +67,21 @@ RSpec.describe "direct query strategy" do
     expect(direct_results.map(&:pg_search_rank)).to eq(subquery_results.map(&:pg_search_rank))
   end
 
+  it "treats constant integer ranked_by expressions as scalar ranks rather than ORDER BY positions" do
+    first = Book.create!(title: "alpha ruby", shelf: "a")
+    second = Book.create!(title: "zeta ruby", shelf: "z")
+
+    Book.pg_search_scope :search_ranked_zero, against: :title, ranked_by: "0", query_strategy: :direct
+    Book.pg_search_scope :search_ranked_one, against: :title, ranked_by: "1", query_strategy: :direct
+
+    expect(Book.search_ranked_zero("ruby").pluck(:id)).to eq([first.id, second.id])
+    expect(Book.search_ranked_zero("ruby").with_pg_search_rank.map(&:pg_search_rank)).to eq([0.0, 0.0])
+
+    expect(Book.search_ranked_one("ruby").pluck(:id)).to eq([first.id, second.id])
+    expect(Book.search_ranked_one("ruby").select(:title).map(&:title)).to eq(["alpha ruby", "zeta ruby"])
+    expect(Book.search_ranked_one("ruby").with_pg_search_rank.map(&:pg_search_rank)).to eq([1.0, 1.0])
+  end
+
   it "groups multi-feature OR conditions so caller WHERE filters still apply" do
     same_tenant = Book.create!(tenant_id: 1, title: "ruby", shelf: "fiction")
     Book.create!(tenant_id: 2, title: "crystal", shelf: "rubies")
