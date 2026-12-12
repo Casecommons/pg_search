@@ -18,7 +18,7 @@ columns on the model's own table, keeping `:subquery` as the default.
 
 ## Tasks
 
-- [ ] **Configuration and direct scope execution:** add `query_strategy:` option
+- [x] **Configuration and direct scope execution:** add `query_strategy:` option
   validation, direct `WHERE`/`ORDER BY` execution, parameterized
   `WithPgSearchRank`, and grouped multi-feature `OR` conditions.
 - [ ] **Integration coverage:** run base-table integration specs in both
