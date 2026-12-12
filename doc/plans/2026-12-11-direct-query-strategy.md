@@ -26,7 +26,7 @@ columns on the model's own table, keeping `:subquery` as the default.
   `select`/`pluck`/`count`, explicit rank, mixed chaining, scope arity, custom
   `FROM`, association fallback, multi-feature tenant filtering, and the
   documented `unscope(:where)` and rank-table differences.
-- [ ] **Documentation and local plan verification:** document
+- [x] **Documentation and local plan verification:** document
   `query_strategy: :direct` and its opt-in trade-offs in `README.md` and
   `CHANGELOG.md`, verify `EXPLAIN (ANALYZE, BUFFERS)` locally on PostgreSQL 17,
   and run the full suite and Standard across supported Active Record lines.
