@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "support/query_strategies"
 
 # standard:disable RSpec/NestedGroups
-describe "a pg_search_scope" do
+QueryStrategies.describe "a pg_search_scope" do
   context "when joining to another table" do
     context "without an :against" do
       with_model :AssociatedModel do

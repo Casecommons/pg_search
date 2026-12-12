@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "support/query_strategies"
 
-describe "a model with a composite primary key" do
+QueryStrategies.describe "a model with a composite primary key" do
   with_model :Author do
     table do |t|
       t.string :name

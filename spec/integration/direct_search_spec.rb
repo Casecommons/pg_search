@@ -167,6 +167,7 @@ RSpec.describe "direct query strategy" do
     before do
       Book.has_many :reviews
       Book.pg_search_scope :search_reviews_direct,
+        against: :title,
         associated_against: {reviews: :body},
         query_strategy: :direct
     end

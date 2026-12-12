@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "support/query_strategies"
 
-describe "a pg_search_scope on an STI subclass" do
+QueryStrategies.describe "a pg_search_scope on an STI subclass" do
   context "with the standard type column" do
     with_model :SuperclassModel do
       table do |t|

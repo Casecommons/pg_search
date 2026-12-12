@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "support/query_strategies"
 
-describe "pagination" do
+QueryStrategies.describe "pagination" do
   describe "using LIMIT and OFFSET" do
     with_model :PaginatedModel do
       table do |t|

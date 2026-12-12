@@ -21,7 +21,7 @@ columns on the model's own table, keeping `:subquery` as the default.
 - [x] **Configuration and direct scope execution:** add `query_strategy:` option
   validation, direct `WHERE`/`ORDER BY` execution, parameterized
   `WithPgSearchRank`, and grouped multi-feature `OR` conditions.
-- [ ] **Integration coverage:** run base-table integration specs in both
+- [x] **Integration coverage:** run base-table integration specs in both
   `:subquery` and `:direct` modes and add dedicated specs for direct SQL shape,
   `select`/`pluck`/`count`, explicit rank, mixed chaining, scope arity, custom
   `FROM`, association fallback, multi-feature tenant filtering, and the
