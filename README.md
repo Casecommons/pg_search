@@ -91,6 +91,7 @@ end
   - [`:order_within_rank` (Breaking ties)](#order_within_rank-breaking-ties)
   - [`PgSearch#pg_search_rank` (Reading a record's rank as a Float)](#pgsearchpg_search_rank-reading-a-records-rank-as-a-float)
   - [Search rank and chained scopes](#search-rank-and-chained-scopes)
+  - [`:query_strategy` (Direct base-table queries)](#query_strategy-direct-base-table-queries)
 
 ### Multi-search vs. search scopes
 
@@ -1204,6 +1205,37 @@ shirt_brands = ShirtBrand.search_by_name("Penguin")
   .joins(:shirt_sizes)
   .group("shirt_brands.id, #{PgSearch::Configuration.alias('shirt_brands')}.rank")
 ```
+
+#### :query_strategy (Direct base-table queries)
+
+By default (`query_strategy: :subquery`), a `pg_search_scope` computes matches
+and ranks in a joined subquery. When searching columns on the model's own table,
+you can opt into `query_strategy: :direct` to place the match predicate in
+`WHERE` and the rank expression in `ORDER BY` instead.
+
+```ruby
+class Response < ActiveRecord::Base
+  include PgSearch::Model
+
+  pg_search_scope :search_content,
+                  against: :content,
+                  query_strategy: :direct
+end
+
+Response.where(project_id: project.id).search_content("ruby").pluck(:id)
+```
+
+Direct queries keep caller filters and search predicates on the same row source
+and leave `SELECT` untouched unless you chain `.with_pg_search_rank`. Scopes
+that use `:associated_against` continue to use `:subquery`.
+
+`:direct` is opt-in because it is not a drop-in replacement for `:subquery`:
+
+- `unscope(:where)` removes the search match along with other `WHERE` clauses.
+- There is no named rank subquery table (from `PgSearch::Configuration.alias`)
+  for custom `WHERE`, `GROUP BY`, or `ORDER BY` SQL to reference.
+- Base columns, including any stored `tsvector_column`, are read from the
+  caller's row source, so a custom `FROM` must expose every searched column.
 
 ## ATTRIBUTIONS
 

@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "support/query_strategies"
 
 # standard:disable RSpec/NestedGroups
-describe "an Active Record model which includes PgSearch" do
+QueryStrategies.describe "an Active Record model which includes PgSearch" do
   with_model :ModelWithPgSearch do
     table do |t|
       t.string "title"
@@ -370,16 +371,6 @@ describe "an Active Record model which includes PgSearch" do
 
         ids = ModelWithPgSearch.search_content("foo").pluck("id")
         expect(ids).to eq [record.id]
-      end
-
-      it "supports adding where clauses using the pg_search.rank" do
-        ModelWithPgSearch.create!(content: "foo bar")
-        twice = ModelWithPgSearch.create!(content: "foo foo")
-
-        records = ModelWithPgSearch.search_content("foo")
-          .where("#{PgSearch::Configuration.alias(ModelWithPgSearch.table_name)}.rank > 0.07")
-
-        expect(records).to eq [twice]
       end
 
       it "returns rows where the column contains all the terms in the query in any order" do

@@ -57,17 +57,19 @@ module PgSearch
 
     def order_within_rank = options[:order_within_rank]
 
+    def query_strategy = options[:query_strategy]
+
     private
 
     attr_reader :options
 
     def default_options
-      {using: :tsearch}
+      {using: :tsearch, query_strategy: :subquery}
     end
 
     # standard:disable Lint/UselessConstantScoping
     VALID_KEYS = %w[
-      against ranked_by ignoring using query associated_against order_within_rank
+      against ranked_by ignoring using query associated_against order_within_rank query_strategy
     ].map(&:to_sym)
 
     VALID_VALUES = {
@@ -89,6 +91,10 @@ module PgSearch
         Array(options[key]).each do |value|
           raise ArgumentError, ":#{key} cannot accept #{value}" unless values_for_key.include?(value)
         end
+      end
+
+      unless %i[subquery direct].include?(options[:query_strategy])
+        raise ArgumentError, ":query_strategy must be :subquery or :direct, got #{options[:query_strategy].inspect}"
       end
     end
 

@@ -14,15 +14,12 @@ module PgSearch
 
     def apply(scope)
       scope = include_table_aliasing_for_rank(scope)
-      rank_table_alias = scope.pg_search_rank_table_alias(include_counter: true)
-      rank_subquery = subquery.arel.as(rank_table_alias)
-
-      scope
-        .joins(rank_join(rank_subquery))
-        .order(rank_subquery[:rank].desc)
-        .order(order_within_rank)
-        .extend(WithPgSearchRank)
-        .extend(WithPgSearchHighlight[feature_for(:tsearch)])
+      if direct_query?
+        apply_rank_ordering(direct_scope(scope), rank)
+      else
+        rank_subquery = subquery.arel.as(scope.pg_search_rank_table_alias(include_counter: true))
+        apply_rank_ordering(scope.joins(rank_join(rank_subquery)), rank_subquery[:rank])
+      end
     end
 
     module WithPgSearchHighlight
@@ -46,12 +43,26 @@ module PgSearch
     end
 
     module WithPgSearchRank
+      def self.[](expression)
+        Module.new do
+          include WithPgSearchRank
+
+          define_method(:pg_search_rank_expression) { expression }
+          private :pg_search_rank_expression
+        end
+      end
+
       def with_pg_search_rank
         scope = self
         scope = scope.select(arel_table[Arel.star]) if scope.select_values.empty?
+        scope.select(pg_search_rank_expression.as("pg_search_rank"))
+      end
+
+      private
+
+      def pg_search_rank_expression
         rank_table = arel_table.alias(pg_search_rank_table_alias)
-        rank_column = Arel::Attributes::Attribute.new(rank_table, "rank")
-        scope.select(rank_column.as("pg_search_rank"))
+        Arel::Attributes::Attribute.new(rank_table, "rank")
       end
     end
 
@@ -77,6 +88,21 @@ module PgSearch
 
     private
 
+    def direct_query?
+      config.query_strategy == :direct && config.associations.empty?
+    end
+
+    def direct_scope(scope)
+      condition = conditions
+      condition ? scope.where(condition) : scope
+    end
+
+    def apply_rank_ordering(scope, rank_expression)
+      scope = scope.order(rank_expression.desc).order(order_within_rank)
+      scope = scope.extend(WithPgSearchRank[rank_expression]) unless scope.is_a?(WithPgSearchRank)
+      scope.extend(WithPgSearchHighlight[feature_for(:tsearch)])
+    end
+
     def subquery
       model
         .unscoped
@@ -96,7 +122,8 @@ module PgSearch
 
       return if expressions.empty?
 
-      Arel::Nodes::Or.new(expressions)
+      or_node = Arel::Nodes::Or.new(expressions)
+      (expressions.size > 1) ? Arel::Nodes::Grouping.new(or_node) : or_node
     end
 
     def order_within_rank
@@ -134,12 +161,15 @@ module PgSearch
       )
     end
 
+    # Wrap custom SQL in CASE so PostgreSQL evaluates literals like "0" or "1"
+    # as scalar values rather than SELECT-list positions in ORDER BY.
     def rank
       return feature_for(:tsearch).rank unless config.ranking_sql
 
-      Arel.sql(config.ranking_sql.gsub(/:(\w*)/) do
+      custom_rank = Arel.sql(config.ranking_sql.gsub(/:(\w*)/) do
         feature_for(Regexp.last_match(1)).rank.to_sql
       end)
+      Arel::Nodes::Case.new.when(Arel::Nodes::True.new).then(custom_rank)
     end
 
     def rank_join(rank_subquery)
