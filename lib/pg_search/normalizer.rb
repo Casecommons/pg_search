@@ -8,6 +8,7 @@ module PgSearch
     #            normalization.
     def initialize(config)
       @config = config
+      @ignores_accents = config.ignore.include?(:accents)
     end
 
     # Applies configured accent normalization, preserving the input expression
@@ -30,7 +31,7 @@ module PgSearch
       Arel::Nodes::NamedFunction.new(PgSearch.unaccent_function, [node])
     end
 
-    def ignores_accents? = config.ignore.include?(:accents)
+    def ignores_accents? = @ignores_accents
 
     private
 

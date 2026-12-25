@@ -9,7 +9,7 @@ module PgSearch
     attr_reader :model
 
     def initialize(options, model)
-      @options = default_options.merge(options)
+      @options = DEFAULT_OPTIONS.merge(options)
       @model = model
 
       assert_valid_options(@options)
@@ -23,33 +23,47 @@ module PgSearch
       end
     end
 
-    def columns = regular_columns + associated_columns
+    def columns
+      @columns ||= regular_columns + associated_columns
+    end
 
     def regular_columns
-      return [] unless options[:against]
-
-      Array(options[:against]).map do |column_name, weight|
-        Column.new(column_name, weight, model)
+      @regular_columns ||= if options[:against]
+        Array(options[:against]).map do |column_name, weight|
+          Column.new(column_name, weight, model)
+        end
+      else
+        []
       end
     end
 
     def associations
-      return [] unless options[:associated_against]
-
-      options[:associated_against].map do |association, column_names|
-        Association.new(model, association, column_names)
-      end.flatten
+      @associations ||= if options[:associated_against]
+        options[:associated_against].flat_map do |association, column_names|
+          Association.new(model, association, column_names)
+        end
+      else
+        []
+      end
     end
 
-    def associated_columns = associations.map(&:columns).flatten
+    def associated_columns
+      @associated_columns ||= associations.flat_map(&:columns)
+    end
 
-    def query = options[:query].to_s
+    def query
+      @query ||= options[:query].to_s
+    end
 
-    def ignore = Array(options[:ignoring])
+    def ignore
+      @ignore ||= Array(options[:ignoring])
+    end
 
     def ranking_sql = options[:ranked_by]
 
-    def features = Array(options[:using])
+    def features
+      @features ||= Array(options[:using])
+    end
 
     def feature_options
       @feature_options ||= features.to_h { |name, opts| [name, opts] }
@@ -61,14 +75,12 @@ module PgSearch
 
     attr_reader :options
 
-    def default_options
-      {using: :tsearch}
-    end
-
     # standard:disable Lint/UselessConstantScoping
-    VALID_KEYS = %w[
+    DEFAULT_OPTIONS = {using: :tsearch}.freeze
+
+    VALID_KEYS = %i[
       against ranked_by ignoring using query associated_against order_within_rank
-    ].map(&:to_sym)
+    ].freeze
 
     VALID_VALUES = {
       ignoring: [:accents]

@@ -5,13 +5,17 @@ require "active_support/core_ext/hash/keys"
 module PgSearch
   module Features
     class Feature
+      VALID_OPTIONS = %i[only sort_only].freeze
+      EMPTY_OPTIONS = {}.freeze
+      private_constant :VALID_OPTIONS, :EMPTY_OPTIONS
+
       def self.valid_options
-        %i[only sort_only]
+        VALID_OPTIONS
       end
 
       def initialize(query, options, all_columns, model, normalizer)
         @query = query
-        @options = (options || {}).assert_valid_keys(self.class.valid_options)
+        @options = options ? options.assert_valid_keys(self.class.valid_options) : EMPTY_OPTIONS
         @all_columns = all_columns
         @model = model
         @normalizer = normalizer
@@ -33,10 +37,9 @@ module PgSearch
       end
 
       def columns
-        if options[:only]
-          all_columns.select do |column|
-            Array.wrap(options[:only]).map(&:to_s).include? column.name
-          end
+        @columns ||= if options[:only]
+          only_names = Array.wrap(options[:only]).map(&:to_s)
+          all_columns.select { |column| only_names.include?(column.name) }
         else
           all_columns
         end

@@ -682,6 +682,18 @@ describe "an Active Record model which includes PgSearch" do
 
             expect(result.as_json.keys).to contain_exactly("id", "content", "pg_search_highlight")
           end
+
+          it "keeps independent highlight queries across cloned scopes without creating anonymous modules" do
+            first_scope = ModelWithPgSearch.search_content("Let")
+            second_scope = first_scope.search_content("Down")
+
+            expect(first_scope.where.not(content: nil).with_pg_search_highlight.first.pg_search_highlight)
+              .to eq("Won't <b>Let</b> You Down")
+            expect(second_scope.with_pg_search_highlight.first.pg_search_highlight)
+              .to eq("Won't Let You <b>Down</b>")
+            expect { Object.new.extend(PgSearch::ScopeOptions::WithPgSearchHighlight).tsearch }
+              .to raise_error(TypeError, "You need to instantiate this module with []")
+          end
         end
 
         context "with custom highlighting options" do

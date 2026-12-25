@@ -3,8 +3,11 @@
 module PgSearch
   module Features
     class Trigram < Feature
+      VALID_OPTIONS = (superclass.valid_options + %i[threshold word_similarity]).freeze
+      private_constant :VALID_OPTIONS
+
       def self.valid_options
-        super + %i[threshold word_similarity]
+        VALID_OPTIONS
       end
 
       def conditions
