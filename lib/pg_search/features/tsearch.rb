@@ -18,8 +18,17 @@ module PgSearch
         message: "PgSearch::Features::TSearch::DISALLOWED_TSQUERY_CHARACTERS will be removed in pg_search 3.0. " \
                  "Define your own regexp if you need to sanitize terms outside pg_search."
 
+      VALID_OPTIONS = (superclass.valid_options + %i[dictionary prefix negation any_word normalization tsvector_column highlight]).freeze
+      HEADLINE_OPTION_KEYS = %w[
+        StartSel StopSel MaxFragments MaxWords MinWords ShortWord FragmentDelimiter HighlightAll
+      ].freeze
+      DEPRECATED_HEADLINE_OPTION_KEYS = %w[
+        start_sel stop_sel max_fragments max_words min_words short_word fragment_delimiter highlight_all
+      ].freeze
+      private_constant :VALID_OPTIONS, :HEADLINE_OPTION_KEYS, :DEPRECATED_HEADLINE_OPTION_KEYS
+
       def self.valid_options
-        super + %i[dictionary prefix negation any_word normalization tsvector_column highlight]
+        VALID_OPTIONS
       end
 
       def conditions
@@ -50,42 +59,29 @@ module PgSearch
       def ts_headline_options
         return "" unless options[:highlight].is_a?(Hash)
 
-        headline_options
-          .merge(deprecated_headline_options)
-          .filter_map { |key, value| "#{key} = #{value}" unless value.nil? }
-          .join(", ")
-      end
+        highlight = options[:highlight].with_indifferent_access
+        parts = []
 
-      def headline_options
-        indifferent_options = options.with_indifferent_access
+        HEADLINE_OPTION_KEYS.each_with_index do |key, idx|
+          deprecated_key = DEPRECATED_HEADLINE_OPTION_KEYS[idx]
+          deprecated_value = highlight[deprecated_key]
+          if deprecated_value.nil?
+            value = highlight[key]
+            next if value.nil?
+          else
+            warn(
+              "pg_search 3.0 will no longer accept :#{deprecated_key} as an argument to :ts_headline, " \
+              "use :#{key} instead.",
+              category: :deprecated,
+              uplevel: 1
+            )
+            value = deprecated_value
+          end
 
-        %w[
-          StartSel StopSel MaxFragments MaxWords MinWords ShortWord FragmentDelimiter HighlightAll
-        ].to_h do |key|
-          [key, ts_headline_option_value(indifferent_options[:highlight][key])]
+          parts << "#{key} = #{ts_headline_option_value(value)}"
         end
-      end
 
-      def deprecated_headline_options
-        indifferent_options = options.with_indifferent_access
-
-        %w[
-          start_sel stop_sel max_fragments max_words min_words short_word fragment_delimiter highlight_all
-        ].each_with_object({}) do |deprecated_key, hash|
-          value = indifferent_options[:highlight][deprecated_key]
-          next if value.nil?
-
-          key = deprecated_key.camelize
-
-          warn(
-            "pg_search 3.0 will no longer accept :#{deprecated_key} as an argument to :ts_headline, " \
-            "use :#{key} instead.",
-            category: :deprecated,
-            uplevel: 1
-          )
-
-          hash[key] = ts_headline_option_value(value)
-        end
+        parts.join(", ")
       end
 
       def ts_headline_option_value(value)
@@ -125,40 +121,39 @@ module PgSearch
       # If :prefix is true, then the term will have :* appended to the end.
       # If :negated is true, then the term will have ! prepended to the front.
       def tsquery_expression(term_node, negated:, prefix:)
-        terms = [
-          (Arel::Nodes.build_quoted("!") if negated),
-          Arel::Nodes.build_quoted("' "),
-          term_node,
-          Arel::Nodes.build_quoted(" '"),
-          (Arel::Nodes.build_quoted(":*") if prefix)
-        ].compact
-
-        terms.inject do |memo, term|
-          Arel::Nodes::InfixOperation.new("||", memo, Arel::Nodes.build_quoted(term))
-        end
+        expr = Arel::Nodes.build_quoted("' ")
+        expr = Arel::Nodes::InfixOperation.new("||", Arel::Nodes.build_quoted("!"), expr) if negated
+        expr = Arel::Nodes::InfixOperation.new("||", expr, term_node)
+        expr = Arel::Nodes::InfixOperation.new("||", expr, Arel::Nodes.build_quoted(" '"))
+        expr = Arel::Nodes::InfixOperation.new("||", expr, Arel::Nodes.build_quoted(":*")) if prefix
+        expr
       end
 
       def tsquery
-        return Arel::Nodes.build_quoted("") if query.blank?
-
-        query_terms = query.split.compact
-        query_terms.map { |term| tsquery_for_term(term) }
-          .inject { |memo, t| Arel::Nodes::InfixOperation.new(options[:any_word] ? "||" : "&&", memo, t) }
+        @tsquery ||= if query.blank?
+          Arel::Nodes.build_quoted("")
+        else
+          operator = options[:any_word] ? "||" : "&&"
+          query.split.map { |term| tsquery_for_term(term) }
+            .inject { |memo, t| Arel::Nodes::InfixOperation.new(operator, memo, t) }
+        end
       end
 
       def tsdocument
-        terms = (columns_to_use || []).map { |col| column_to_tsvector(col) }
+        @tsdocument ||= begin
+          terms = (columns_to_use || []).map { |col| column_to_tsvector(col) }
 
-        if options[:tsvector_column]
-          Array.wrap(options[:tsvector_column]).each do |tsvector_column|
-            terms << Arel::Attributes::Attribute.new(
-              model.arel_table,
-              tsvector_column.to_s
-            )
+          if options[:tsvector_column]
+            Array.wrap(options[:tsvector_column]).each do |tsvector_column|
+              terms << Arel::Attributes::Attribute.new(
+                model.arel_table,
+                tsvector_column.to_s
+              )
+            end
           end
-        end
 
-        terms.inject { |memo, t| Arel::Nodes::InfixOperation.new("||", memo, t) } || Arel.sql("")
+          terms.inject { |memo, t| Arel::Nodes::InfixOperation.new("||", memo, t) } || Arel.sql("")
+        end
       end
 
       # From http://www.postgresql.org/docs/8.3/static/textsearch-controls.html
@@ -183,7 +178,7 @@ module PgSearch
       end
 
       def dictionary
-        Arel::Nodes.build_quoted(options[:dictionary] || :simple)
+        @dictionary ||= Arel::Nodes.build_quoted(options[:dictionary] || :simple)
       end
 
       def columns_to_use

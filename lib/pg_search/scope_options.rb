@@ -10,6 +10,7 @@ module PgSearch
       @config = config
       @model = config.model
       @feature_options = config.feature_options
+      @features = {}
     end
 
     def apply(scope)
@@ -17,12 +18,14 @@ module PgSearch
       rank_table_alias = scope.pg_search_rank_table_alias(include_counter: true)
       rank_subquery = subquery.arel.as(rank_table_alias)
 
-      scope
+      result = scope
         .joins(rank_join(rank_subquery))
         .order(rank_subquery[:rank].desc)
         .order(order_within_rank)
         .extend(WithPgSearchRank)
-        .extend(WithPgSearchHighlight[feature_for(:tsearch)])
+        .extend(WithPgSearchHighlight)
+      result.instance_variable_set(:@pg_search_tsearch, feature_for(:tsearch))
+      result
     end
 
     module WithPgSearchHighlight
@@ -35,6 +38,8 @@ module PgSearch
       end
 
       def tsearch
+        return @pg_search_tsearch if defined?(@pg_search_tsearch)
+
         raise TypeError, "You need to instantiate this module with []"
       end
 
@@ -119,19 +124,21 @@ module PgSearch
 
     def feature_for(feature_name)
       feature_name = feature_name.to_sym
-      feature_class = FEATURE_CLASSES[feature_name]
+      @features[feature_name] ||= begin
+        feature_class = FEATURE_CLASSES[feature_name]
 
-      raise ArgumentError, "Unknown feature: #{feature_name}" unless feature_class
+        raise ArgumentError, "Unknown feature: #{feature_name}" unless feature_class
 
-      normalizer = Normalizer.new(config)
+        @normalizer ||= Normalizer.new(config)
 
-      feature_class.new(
-        config.query,
-        feature_options[feature_name],
-        config.columns,
-        config.model,
-        normalizer
-      )
+        feature_class.new(
+          config.query,
+          feature_options[feature_name],
+          config.columns,
+          config.model,
+          @normalizer
+        )
+      end
     end
 
     def rank
@@ -161,7 +168,7 @@ module PgSearch
     # Maps each rank-subquery key alias to the model primary-key column it joins.
     # Hashed aliases keep the keys clear of user SQL and the rank column.
     def rank_keys
-      primary_keys.index_by do |attribute|
+      @rank_keys ||= primary_keys.index_by do |attribute|
         Configuration.alias(model.table_name, "primary_key", attribute.name)
       end
     end
