@@ -42,23 +42,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: ["3.3", "3.4", "4.0"]
+        ruby-version: ["3.3", "3.4", "4.0", "4.1"]
         active-record:
           - { label: "8.0", env: "ACTIVE_RECORD_VERSION=~> 8.0.0" }
           - { label: "8.1", env: "ACTIVE_RECORD_VERSION=~> 8.1.0" }
         allow-failure: [false]
         include:
-          - ruby-version: "4.0"
+          - ruby-version: "4.1"
             active-record: { label: "main", env: "ACTIVE_RECORD_BRANCH=main" }
             allow-failure: true
-          - ruby-version: "4.0"
+          - ruby-version: "4.1"
             active-record: { label: "8-1-stable", env: "ACTIVE_RECORD_BRANCH=8-1-stable" }
             allow-failure: true
-          - ruby-version: "4.0"
+          - ruby-version: "4.1"
             active-record: { label: "8-0-stable", env: "ACTIVE_RECORD_BRANCH=8-0-stable" }
-            allow-failure: true
-          - ruby-version: "4.1.0-preview1"
-            active-record: { label: "8.1", env: "ACTIVE_RECORD_VERSION=~> 8.1.0" }
             allow-failure: true
           - ruby-version: "ruby-head"
             active-record: { label: "8.1", env: "ACTIVE_RECORD_VERSION=~> 8.1.0" }
